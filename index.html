@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Мои Таксисты</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #0d0d1a; font-family: 'Nunito', sans-serif; color: #fff; min-height: 100vh; }
+
+  .header {
+    background: linear-gradient(180deg, #1a1a2e 0%, #0d0d1a 100%);
+    padding: 28px 20px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .header-emoji { font-size: 32px; }
+  .header-title {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 28px; letter-spacing: 2px; line-height: 1;
+    background: linear-gradient(90deg, #FFD93D, #FF6B6B);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .header-sub { font-size: 12px; color: rgba(255,255,255,0.35); margin-top: 2px; }
+  .search-input {
+    width: 100%; background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 10px 16px;
+    color: #fff; font-size: 14px; outline: none;
+    font-family: 'Nunito', sans-serif;
+  }
+  .search-input::placeholder { color: rgba(255,255,255,0.3); }
+
+  .list { padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; }
+
+  .empty {
+    text-align: center; padding: 60px 20px;
+    color: rgba(255,255,255,0.25); font-size: 15px;
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+  /* CARD FLIP */
+  .card-wrap { perspective: 800px; height: 200px; cursor: pointer; }
+  .card-inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(.4,2,.6,1);
+  }
+  .card-wrap.flipped .card-inner { transform: rotateY(180deg); }
+  .card-front, .card-back {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.08);
+    padding: 20px 22px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    overflow: hidden;
+  }
+  .card-front {
+    background: linear-gradient(135deg, #1a1a2e 60%, #16213e);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .card-back {
+    background: linear-gradient(135deg, #0f3460 60%, #1a1a2e);
+    transform: rotateY(180deg);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .card-stripe {
+    position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    border-radius: 18px 18px 0 0;
+  }
+  .card-name {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 22px; font-weight: 800; color: #fff;
+    letter-spacing: 1px; line-height: 1;
+  }
+  .card-phone { font-size: 12px; color: rgba(255,255,255,0.45); margin-top: 2px; font-family: monospace; }
+  .card-plate {
+    border-radius: 8px; padding: 4px 10px;
+    font-size: 13px; font-weight: 700; color: #fff;
+    font-family: monospace; letter-spacing: 2px;
+  }
+  .card-car { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 6px; }
+  .card-hint { position: absolute; bottom: 12px; right: 16px; font-size: 11px; color: rgba(255,255,255,0.2); font-family: monospace; }
+
+  .stars span { font-size: 20px; cursor: default; }
+  .stars span.filled { color: #FFD93D; }
+  .stars span.empty-star { color: #3a3a4a; }
+
+  .back-note { font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.5; font-family: Georgia, serif; }
+  .back-actions { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; padding: 10px 0; border: none; border-radius: 10px;
+    color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    font-family: 'Nunito', sans-serif; transition: opacity .2s;
+  }
+  .btn:hover { opacity: 0.8; }
+  .btn-call { background: #6BCB77; }
+  .btn-edit { background: #4D96FF; }
+  .btn-del { background: #E71D36; flex: 0; padding: 10px 14px; }
+
+  /* FAB */
+  .fab {
+    position: fixed; bottom: 28px; right: 24px;
+    width: 60px; height: 60px; border-radius: 30px;
+    background: linear-gradient(135deg, #FFD93D, #FF6B6B);
+    border: none; font-size: 28px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(255,107,107,0.45);
+    transition: transform .2s;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 20; color: #fff;
+  }
+  .fab:hover { transform: scale(1.1); }
+
+  /* MODAL */
+  .overlay {
+    display: none; position: fixed; inset: 0; z-index: 30;
+    background: rgba(0,0,0,0.7);
+    align-items: flex-end; justify-content: center;
+  }
+  .overlay.open { display: flex; animation: fadeIn .2s ease; }
+  .modal {
+    width: 100%; max-width: 480px;
+    background: #1a1a2e; border-radius: 24px 24px 0 0;
+    padding: 24px 20px 40px;
+    box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+    animation: slideUp .3s cubic-bezier(.4,2,.6,1);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-title {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 22px; letter-spacing: 2px; margin-bottom: 20px; color: #FFD93D;
+  }
+  .field-wrap { position: relative; margin-bottom: 12px; }
+  .field-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; pointer-events: none; }
+  .field-input {
+    width: 100%; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 12px 14px 12px 38px;
+    color: #fff; font-size: 15px; outline: none;
+    font-family: 'Nunito', sans-serif;
+  }
+  .field-input::placeholder { color: rgba(255,255,255,0.3); }
+  .field-textarea {
+    width: 100%; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px; padding: 12px 14px;
+    color: #fff; font-size: 14px; outline: none;
+    font-family: 'Nunito', sans-serif; resize: none;
+    margin-bottom: 14px;
+  }
+  .field-textarea::placeholder { color: rgba(255,255,255,0.3); }
+  .label { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 8px; }
+  .color-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .color-dot {
+    width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
+    border: 2px solid transparent; transition: all .2s;
+  }
+  .color-dot.active { border-color: #fff; transform: scale(1.2); }
+  .stars-edit span { font-size: 26px; cursor: pointer; transition: transform .1s; }
+  .stars-edit span:hover { transform: scale(1.3); }
+  .stars-edit { margin-bottom: 20px; }
+  .btn-save {
+    width: 100%; padding: 14px; border: none; border-radius: 14px;
+    color: #fff; font-weight: 800; font-size: 16px; cursor: pointer;
+    font-family: 'Bebas Neue', cursive; letter-spacing: 2px;
+    transition: opacity .2s;
+    background: linear-gradient(90deg, #FFD93D, #FF6B6B);
+  }
+  .btn-save:disabled { background: rgba(255,255,255,0.1); cursor: not-allowed; }
+
+  /* TOAST */
+  .toast {
+    display: none; position: fixed; bottom: 100px; left: 50%;
+    transform: translateX(-50%);
+    background: #6BCB77; color: #fff;
+    padding: 10px 22px; border-radius: 20px;
+    font-weight: 700; font-size: 14px;
+    box-shadow: 0 4px 20px rgba(107,203,119,0.4);
+    z-index: 50; white-space: nowrap;
+    animation: fadeIn .3s ease;
+  }
+  .toast.show { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }
+
+  .pb60 { height: 80px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="header-emoji">🚖</div>
+    <div>
+      <div class="header-title">МОИ ТАКСИСТЫ</div>
+      <div class="header-sub" id="count-label">0 водителей сохранено</div>
+    </div>
+  </div>
+  <input class="search-input" id="search" placeholder="🔍 Поиск по имени, номеру..." oninput="renderList()"/>
+</div>
+
+<div class="list" id="list"></div>
+<div class="pb60"></div>
+
+<button class="fab" onclick="openForm()">+</button>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="closeForm(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title" id="modal-title">НОВЫЙ ВОДИТЕЛЬ</div>
+
+    <div class="field-wrap"><span class="field-icon">👤</span>
+      <input class="field-input" id="f-name" placeholder="Имя водителя *" oninput="checkSave()"/></div>
+    <div class="field-wrap"><span class="field-icon">📞</span>
+      <input class="field-input" id="f-phone" type="tel" placeholder="Телефон *" oninput="checkSave()"/></div>
+    <div class="field-wrap"><span class="field-icon">🚗</span>
+      <input class="field-input" id="f-car" placeholder="Марка и модель"/></div>
+    <div class="field-wrap"><span class="field-icon">🔢</span>
+      <input class="field-input" id="f-plate" placeholder="Номер машины"/></div>
+    <textarea class="field-textarea" id="f-note" rows="2" placeholder="📝 Заметка (например: всегда вовремя, знает объезды...)"></textarea>
+
+    <div class="label">Цвет карточки</div>
+    <div class="color-row" id="color-row"></div>
+
+    <div class="label">Оценка</div>
+    <div class="stars-edit" id="stars-edit"></div>
+
+    <button class="btn-save" id="btn-save" onclick="save()" disabled>ДОБАВИТЬ</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const COLORS = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9F1C","#2EC4B6","#E71D36"];
+const KEY = "taxi_v2";
+
+let drivers = [];
+let editId = null;
+let selColor = COLORS[0];
+let selRating = 5;
+
+function load() {
+  try { drivers = JSON.parse(localStorage.getItem(KEY)) || []; } catch { drivers = []; }
+}
+function store() {
+  localStorage.setItem(KEY, JSON.stringify(drivers));
+}
+
+function starsHTML(rating, editable) {
+  let h = editable ? '<div class="stars-edit" id="stars-edit">' : '<div class="stars">';
+  for (let i = 1; i <= 5; i++) {
+    if (editable) {
+      h += `<span onclick="setStar(${i})" style="color:${i<=rating?'#FFD93D':'#3a3a4a'}">${i<=rating?'★':'☆'}</span>`;
+    } else {
+      h += `<span class="${i<=rating?'filled':'empty-star'}">${i<=rating?'★':'☆'}</span>`;
+    }
+  }
+  return h + '</div>';
+}
+
+function setStar(n) {
+  selRating = n;
+  document.getElementById('stars-edit').innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const s = document.createElement('span');
+    s.innerHTML = i <= n ? '★' : '☆';
+    s.style.fontSize = '26px';
+    s.style.cursor = 'pointer';
+    s.style.color = i <= n ? '#FFD93D' : '#3a3a4a';
+    s.style.transition = 'transform .1s';
+    s.onmouseenter = () => s.style.transform = 'scale(1.3)';
+    s.onmouseleave = () => s.style.transform = 'scale(1)';
+    s.onclick = () => setStar(i);
+    document.getElementById('stars-edit').appendChild(s);
+  }
+}
+
+function buildColorRow() {
+  const row = document.getElementById('color-row');
+  row.innerHTML = '';
+  COLORS.forEach(c => {
+    const d = document.createElement('div');
+    d.className = 'color-dot' + (c === selColor ? ' active' : '');
+    d.style.background = c;
+    d.onclick = () => { selColor = c; buildColorRow(); };
+    row.appendChild(d);
+  });
+}
+
+function renderList() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const filtered = drivers.filter(d =>
+    d.name.toLowerCase().includes(q) ||
+    (d.plate||'').toLowerCase().includes(q) ||
+    (d.phone||'').includes(q)
+  );
+
+  const countLabel = drivers.length;
+  document.getElementById('count-label').textContent =
+    countLabel + ' водител' + (countLabel===1?'ь':countLabel<5&&countLabel>1?'я':'ей') + ' сохранено';
+
+  const list = document.getElementById('list');
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">🚕</div>${q?'Никого не найдено':'Добавьте первого водителя'}</div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(d => `
+    <div class="card-wrap" id="cw-${d.id}" onclick="flipCard('${d.id}')">
+      <div class="card-inner">
+        <div class="card-front">
+          <div class="card-stripe" style="background:${d.color||COLORS[0]}"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div class="card-name">${esc(d.name)}</div>
+              <div class="card-phone">${esc(d.phone)}</div>
+            </div>
+            <div class="card-plate" style="background:${d.color||COLORS[0]};box-shadow:0 2px 12px ${d.color||COLORS[0]}66">
+              ${esc(d.plate)||'—'}
+            </div>
+          </div>
+          <div>
+            <div class="card-car">🚗 ${esc(d.car)||'Не указано'}</div>
+            ${starsHTML(d.rating||0, false)}
+          </div>
+          <div class="card-hint">нажми чтобы открыть →</div>
+        </div>
+        <div class="card-back">
+          <div class="back-note">${esc(d.note)||'Заметок нет'}</div>
+          <div class="back-actions">
+            <button class="btn btn-call" onclick="event.stopPropagation();callDriver('${esc(d.phone)}')">📞 Позвонить</button>
+            <button class="btn btn-edit" onclick="event.stopPropagation();editDriver('${d.id}')">✏️ Изменить</button>
+            <button class="btn btn-del" onclick="event.stopPropagation();deleteDriver('${d.id}')">🗑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function flipCard(id) {
+  const el = document.getElementById('cw-' + id);
+  if (el) el.classList.toggle('flipped');
+}
+
+function callDriver(phone) {
+  window.location.href = 'tel:' + phone;
+}
+
+function openForm(driver) {
+  editId = driver ? driver.id : null;
+  selColor = driver ? (driver.color || COLORS[0]) : COLORS[0];
+  selRating = driver ? (driver.rating || 5) : 5;
+
+  document.getElementById('f-name').value = driver ? driver.name : '';
+  document.getElementById('f-phone').value = driver ? driver.phone : '';
+  document.getElementById('f-car').value = driver ? (driver.car||'') : '';
+  document.getElementById('f-plate').value = driver ? (driver.plate||'') : '';
+  document.getElementById('f-note').value = driver ? (driver.note||'') : '';
+  document.getElementById('modal-title').textContent = driver ? 'РЕДАКТИРОВАТЬ' : 'НОВЫЙ ВОДИТЕЛЬ';
+  document.getElementById('btn-save').textContent = driver ? 'СОХРАНИТЬ' : 'ДОБАВИТЬ';
+
+  buildColorRow();
+  setStar(selRating);
+  checkSave();
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeForm(e) {
+  document.getElementById('overlay').classList.remove('open');
+}
+
+function checkSave() {
+  const ok = document.getElementById('f-name').value.trim() && document.getElementById('f-phone').value.trim();
+  document.getElementById('btn-save').disabled = !ok;
+}
+
+function save() {
+  const name = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  if (!name || !phone) return;
+  const obj = {
+    name, phone,
+    car: document.getElementById('f-car').value.trim(),
+    plate: document.getElementById('f-plate').value.trim(),
+    note: document.getElementById('f-note').value.trim(),
+    color: selColor,
+    rating: selRating,
+  };
+  if (editId) {
+    drivers = drivers.map(d => d.id === editId ? { ...obj, id: editId } : d);
+    showToast('Водитель обновлён ✓');
+  } else {
+    obj.id = Date.now();
+    drivers.push(obj);
+    showToast('Водитель добавлен ✓');
+  }
+  store();
+  closeForm();
+  renderList();
+}
+
+function editDriver(id) {
+  const d = drivers.find(x => x.id == id);
+  if (d) openForm(d);
+}
+
+function deleteDriver(id) {
+  if (!confirm('Удалить водителя?')) return;
+  drivers = drivers.filter(d => d.id != id);
+  store();
+  showToast('Удалён');
+  renderList();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+load();
+renderList();
+</script>
+</body>
+</html>
